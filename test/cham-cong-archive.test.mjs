@@ -12,7 +12,7 @@ function accountPool(candidates, inspect = () => {}, {nextRow=10,maxRow=9}={}) {
     if(sql.includes('SELECT encrypted'))return [[{encrypted:encrypt({spreadsheetId},key)}]];
     if(sql.startsWith('SELECT * FROM entities'))return [[{name:'Admins',headers,bootstrap_state:'ready',retention_days:0,next_row:nextRow}]];
     if(sql.startsWith('SELECT COUNT(*) n')||sql.startsWith('SELECT 1 AS n FROM records'))return [[]];
-    if(sql.startsWith('SELECT COALESCE(MAX(sheet_row)'))return [[{maxRow}]];
+    if(sql.startsWith('SELECT sheet_row AS maxRow'))return [[{maxRow}]];
     if(sql.startsWith('UPDATE entities SET next_row=GREATEST'))return [{affectedRows:1}];
     if(sql.includes('FROM row_map m LEFT JOIN records r')||sql.includes('ROW_NUMBER() OVER')){inspect(sql);return [candidates];}
     throw Error('Unexpected query: '+sql.slice(0,120));
@@ -87,7 +87,7 @@ test('readRows seamlessly merges live MySQL rows and archived Sheets rows', asyn
       if (sql.startsWith('SELECT COUNT(*) n')||sql.startsWith('SELECT 1 AS n FROM records')) {
         return [[]];
       }
-      if (sql.startsWith('SELECT COALESCE(MAX(sheet_row)')) {
+      if (sql.startsWith('SELECT sheet_row AS maxRow')) {
         return [[{maxRow: 10}]];
       }
       if (sql.startsWith('UPDATE entities SET next_row=GREATEST')) {
@@ -144,7 +144,7 @@ test('readRows view=ids returns IDs without calling Google Sheets batchRead', as
         return [[{name: entity, tab_name: entity, headers: JSON.stringify(headers), bootstrap_state: 'ready', retention_days: 0, next_row: 10}]];
       }
       if (sql.startsWith('SELECT COUNT(*) n')||sql.startsWith('SELECT 1 AS n FROM records')) return [[]];
-      if (sql.startsWith('SELECT COALESCE(MAX(sheet_row)')) return [[{maxRow: 10}]];
+      if (sql.startsWith('SELECT sheet_row AS maxRow')) return [[{maxRow: 10}]];
       if (sql.includes('FROM row_map m LEFT JOIN records r')||sql.includes('ROW_NUMBER() OVER')) return [[archivedRowMap, liveRow]];
       return [[]];
     }
@@ -218,7 +218,7 @@ test('readRows throws SHEET_ROW_MOVED if row in Sheets does not match expected I
         return [[{name: entity, tab_name: entity, headers: JSON.stringify(headers), bootstrap_state: 'ready', retention_days: 0, next_row: 10}]];
       }
       if (sql.startsWith('SELECT COUNT(*) n')||sql.startsWith('SELECT 1 AS n FROM records')) return [[]];
-      if (sql.startsWith('SELECT COALESCE(MAX(sheet_row)')) return [[{maxRow: 10}]];
+      if (sql.startsWith('SELECT sheet_row AS maxRow')) return [[{maxRow: 10}]];
       if (sql.includes('FROM row_map m LEFT JOIN records r')||sql.includes('ROW_NUMBER() OVER')) return [[archivedRowMap]];
       if (sql.includes('SELECT * FROM sheet_locations')) return [[]];
       return [[]];

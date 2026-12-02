@@ -229,7 +229,7 @@ export async function readRows(pool,key,entity,query,options={}){
   // Derive the first-page ceiling from mapped rows when next_row lags behind inserts.
   // ID lookup does not use this range, so a stale next_row made lists look empty while get-by-id still worked.
   if(!upperProvided){
-    const [mapped]=await pool.query('SELECT COALESCE(MAX(sheet_row),0) AS maxRow FROM row_map WHERE entity=? AND deleted_at IS NULL',[entity]);
+    const [mapped]=await pool.query('SELECT sheet_row AS maxRow FROM row_map WHERE entity=? AND deleted_at IS NULL ORDER BY sheet_row DESC LIMIT 1',[entity]);
     const observed=Number(mapped?.[0]?.maxRow)||0;
     if(observed>upper){
       upper=observed;

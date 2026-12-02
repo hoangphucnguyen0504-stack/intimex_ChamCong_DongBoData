@@ -53,7 +53,7 @@ function readPool(rows,{unmapped=0}={}){
   if(sql.includes('SELECT encrypted'))return [[{encrypted:encrypt({spreadsheetId},key)}]];
   if(sql.startsWith('SELECT * FROM entities'))return [[{name:'Attendance',headers,bootstrap_state:'ready',retention_days:0,next_row:20}]];
   if(sql.startsWith('SELECT COUNT(*)')||sql.includes('m.id IS NULL'))return [unmapped?[{n:1}]:[]];
-  if(sql.startsWith('SELECT COALESCE(MAX(sheet_row)'))return [[{maxRow:Math.max(0,...rows.map(r=>Number(r.sheet_row)||0))}]];
+  if(sql.startsWith('SELECT sheet_row AS maxRow'))return [[{maxRow:Math.max(0,...rows.map(r=>Number(r.sheet_row)||0))}]];
   if(sql.startsWith('UPDATE entities SET next_row=GREATEST'))return [{affectedRows:1}];
   if(sql.startsWith('SELECT r.id')||sql.includes('ROW_NUMBER() OVER'))return [rows];
   return [{}];

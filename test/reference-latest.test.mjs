@@ -13,6 +13,7 @@ function fixture(rows) {
     if (sql.startsWith('SELECT * FROM entities')) return [[{ headers, bootstrap_state: 'ready', next_row: 100, retention_days: 0 }]];
     if (sql.startsWith('SELECT COUNT(*)') || sql.includes('m.id IS NULL')) return [[]];
     if (sql.includes('ROW_NUMBER() OVER')) return [rows];
+    if (sql.startsWith('SELECT sheet_row AS maxRow')) return [[]];
     throw Error('Unexpected query: ' + sql);
   } } };
 }
