@@ -40,7 +40,7 @@ export function createApp(pool,config,{sheetsFactory=s=>new Sheets(s,{gate:quota
   app.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
   app.get('/health/live',(_req,res)=>res.json({ok:true}));
   app.get('/health/ready',async(_req,res)=>{try {await pool.query('SELECT 1');res.json({ok:true});}catch {res.status(503).json({ok:false});}});
-  const normalJson=express.json({limit:'2mb',strict:true}),integrationJson=express.json({limit:'8mb',strict:true});
+  const normalJson=express.json({limit:'2mb',strict:true}),integrationJson=express.json({limit:'16mb',strict:true});
   const imageJson=express.json({limit:'16kb',strict:true});
   const aiDocumentJson=express.json({limit:'15mb',strict:true});
   app.use((req,res,next)=>{
