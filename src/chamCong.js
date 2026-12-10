@@ -36,13 +36,9 @@ export async function status(pool,key,spreadsheetId,{lite=false}={}){
     entities:entities.map(e=>({...e,headers:json(e.headers)}))};
 }
 // Đọc một dòng theo mã hoặc một cột, không tải cả bảng.
-async function resolveSheets(pool, key, options) {
+function resolveSheets(settings, options) {
   if (options.sheets) return options.sheets;
-  if (options.sheetsFactory) {
-    const settings = await getSettings(pool, key);
-    return options.sheetsFactory(settings);
-  }
-  return null;
+  return options.sheetsFactory?.(settings) ?? null;
 }
 
 async function readSingleArchivedRow(pool, e, m, sheets) {
@@ -194,11 +190,11 @@ export async function revisions(pool,key,spreadsheetId){
   return {ok:true,protocol:'cham-cong-revisions-v1',source:spreadsheetId,revisions:values};
 }
 export async function readRows(pool,key,entity,query,options={}){
-  await assertBinding(pool,key,query.spreadsheetId);
+  const settings=await assertBinding(pool,key,query.spreadsheetId);
   const [[e]]=await pool.query('SELECT * FROM entities WHERE name=?',[entity]);
   if(!e)throw new Fault(404,'ENTITY_NOT_FOUND');
   if(e.bootstrap_state!=='ready')throw new Fault(409,'IMPORT_REQUIRED','Tài nguyên chưa nhập xong. Không trả dữ liệu rỗng thay thế.');
-  const sheets = await resolveSheets(pool, key, options);
+  const sheets = resolveSheets(settings, options);
   if(!sheets && Number(e.retention_days)>0)throw new Fault(409,'RETENTION_REQUIRES_HISTORY','Đặt lưu vĩnh viễn cho lần chuyển đổi đầu; adapter lịch sử theo khoảng ngày chưa được bật.');
   const after=Number(query.after||0),limit=Number(query.limit||50000),ids=query.view==='ids',latest=query.view==='latest';
   const upperProvided=!(query.upper==null||query.upper==='');
@@ -224,7 +220,7 @@ export async function readRows(pool,key,entity,query,options={}){
         }
       }
     }
-    return {ok:true,headers,rows:kept.map(row=>headers.map(name=>json(row.data)[name]??'')),upper,hasMore:more,nextAfter:null};
+    return {ok:true,headers,rows:kept.map(row=>projectRow(row,headers)),upper,hasMore:more,nextAfter:null};
   }
   // Derive the first-page ceiling from mapped rows when next_row lags behind inserts.
   // ID lookup does not use this range, so a stale next_row made lists look empty while get-by-id still worked.
@@ -327,8 +323,12 @@ export async function readRows(pool,key,entity,query,options={}){
     selected.push({...row, id: rowId});bytes+=size;
   }
   const hasMore=candidates.length>selected.length;
-  return {ok:true,...(latest?{latestOnly:true}:{}),headers,rows:ids?selected.map(r=>[r.id]):selected.map(r=>headers.map(h=>json(r.data)[h]??'')),upper,
+  return {ok:true,...(latest?{latestOnly:true}:{}),headers,rows:ids?selected.map(r=>[r.id]):selected.map(r=>projectRow(r,headers)),upper,
     hasMore,nextAfter:hasMore?selected.at(-1).sheet_row:null};
+}
+function projectRow(row,headers){
+  const data=json(row.data);
+  return headers.map(header=>data[header]??'');
 }
 const sqlDate=v=>v&&typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).getUTCFullYear()>=1000?new Date(v):null;
 export function unchangedStateChunks(body,existing){

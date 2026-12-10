@@ -159,9 +159,16 @@ export function createApp(pool,config,{sheetsFactory=s=>new Sheets(s,{gate:quota
   app.get('/v1/cham-cong/status',async(req,res)=>res.json(await chamCong.status(pool,config.CONFIG_ENCRYPTION_KEY,req.query.spreadsheetId,{lite:req.query.lite==='1'})));
   app.get('/v1/cham-cong/revisions',async(req,res)=>res.json(await chamCong.revisions(pool,config.CONFIG_ENCRYPTION_KEY,req.query.spreadsheetId)));
   app.get('/v1/cham-cong/rows/:entity',async(req,res)=>{
-    let sheets;
-    try { sheets = sheetsFactory(await getSettings(pool,config.CONFIG_ENCRYPTION_KEY)); } catch {}
-    res.json(await chamCong.readRows(pool,config.CONFIG_ENCRYPTION_KEY,entityName.parse(req.params.entity),req.query,{sheets,sheetsFactory}));
+    const entity=entityName.parse(req.params.entity),started=performance.now();
+    const report=()=>{
+      const durationMs=Math.round(performance.now()-started);
+      if(durationMs>=1000||!res.writableFinished){
+        console.warn(JSON.stringify({event:'cham_cong_rows_latency',entity,durationMs,
+          completed:res.writableFinished,status:res.statusCode}));
+      }
+    };
+    res.once('close',report);
+    res.json(await chamCong.readRows(pool,config.CONFIG_ENCRYPTION_KEY,entity,req.query,{sheetsFactory}));
   });
   app.post('/v1/cham-cong/write',async(req,res)=>res.json(await chamCong.writeRows(pool,config.CONFIG_ENCRYPTION_KEY,req.body)));
   app.post('/v1/batch',async(req,res)=>res.json(await mutate(pool,req.body)));
