@@ -142,18 +142,20 @@ function readLookup(query,headers){
 }
 async function prefixLatest(pool,entity,keyPrefix,after,upper,limit){
   const like=keyPrefix.replace(/[\\%_]/g,ch=>'\\'+ch)+'%';
-  const [rows]=await pool.query(`SELECT r.id,r.data,m.sheet_row,m.id AS map_id,m.archived_at
-    FROM records r
-    JOIN row_map m ON m.entity=r.entity AND m.id=r.id
-    JOIN (
+  // Drive the join from the requested keys, even when the page cursor is selective.
+  const [rows]=await pool.query(`SELECT STRAIGHT_JOIN r.id,r.data,m.sheet_row,m.id AS map_id,m.archived_at
+    FROM (
       SELECT ranked.state_key,ranked.revision FROM (
         SELECT state_key,JSON_UNQUOTE(JSON_EXTRACT(data,'$.Revision')) AS revision,
           ROW_NUMBER() OVER (PARTITION BY state_key ORDER BY updated_at DESC, id DESC) AS rn
-        FROM records
+        FROM records FORCE INDEX (idx_records_state_key)
         WHERE entity=? AND deleted_at IS NULL AND state_key LIKE ? ESCAPE '\\\\'
       ) ranked WHERE ranked.rn=1
-    ) latest ON latest.state_key=r.state_key AND JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.Revision'))=latest.revision
-    WHERE r.entity=? AND r.deleted_at IS NULL AND m.deleted_at IS NULL AND m.sheet_row>? AND m.sheet_row<=?
+    ) latest
+    JOIN records r FORCE INDEX (idx_records_state_key) ON r.entity=? AND r.state_key=latest.state_key
+      AND JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.Revision'))=latest.revision
+    JOIN row_map m ON m.entity=r.entity AND m.id=r.id
+    WHERE r.deleted_at IS NULL AND m.deleted_at IS NULL AND m.sheet_row>? AND m.sheet_row<=?
     ORDER BY m.sheet_row LIMIT ?`,[entity,like,entity,after,upper,limit]);
   return rows;
 }
